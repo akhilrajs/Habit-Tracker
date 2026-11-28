@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Habit Circle" />
+  <title>Circular Habit Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #f3f5f7;
+      --surface: #ffffff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --grid-stroke: #475569;
+    }
+
+    body.dark {
+      --bg-canvas: #0f172a;
+      --surface: #1e293b;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --grid-stroke: #64748b;
+    }
+
+    body, header, nav, .theme-surface, .theme-border {
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    body.dark header {
+      background-color: rgba(15, 23, 42, 0.9) !important;
+      border-color: rgba(51, 65, 85, 0.8) !important;
+    }
+
+    body.dark nav {
+      background-color: rgba(15, 23, 42, 0.95) !important;
+      border-color: #334155 !important;
+    }
+
+    body.dark .bg-white {
+      background-color: #1e293b !important;
+    }
+
+    body.dark .bg-slate-50,
+    body.dark .bg-slate-50\/70,
+    body.dark .bg-slate-50\/80,
+    body.dark .bg-slate-100 {
+      background-color: #0f172a !important;
+    }
+
+    body.dark .border-slate-200,
+    body.dark .border-slate-200\/70,
+    body.dark .border-slate-200\/80 {
+      border-color: #334155 !important;
+    }
+
+    body.dark .text-slate-800,
+    body.dark .text-slate-700 {
+      color: #f1f5f9 !important;
+    }
+
+    body.dark .text-slate-600,
+    body.dark .text-slate-500 {
+      color: #94a3b8 !important;
+    }
+
+    body.dark .text-slate-400 {
+      color: #64748b !important;
+    }
+
+    body.dark input {
+      color: #f1f5f9 !important;
+    }
+
+    body.dark .hover\:bg-slate-100:hover,
+    body.dark .hover\:bg-slate-50:hover,
+    body.dark .hover\:bg-white:hover {
+      background-color: #334155 !important;
+    }
+
+    body.dark .month-card.bg-slate-800 {
+      background-color: #0ea5e9 !important;
+      border-color: #0ea5e9 !important;
+      color: #ffffff !important;
+    }
+
+    body.dark #overall-progress-bar {
+      background-color: #38bdf8 !important;
+    }
+
+    /* Splash screen */
+    #splash-screen {
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splash-screen.splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @keyframes splashSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .splash-ring-spin {
+      animation: splashSpin 2.4s linear infinite;
+      transform-origin: center;
+    }
+    @keyframes splashBar {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .splash-bar-fill {
+      animation: splashBar 1.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Smooth view transitions */
+    .view-panel {
+      display: none;
+      animation: fadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .view-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* SVG cell interactions & animations */
+    .habit-cell {
+      cursor: pointer;
+      transition: fill 0.22s ease, opacity 0.18s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    @media (hover: hover) {
+      .habit-cell:hover {
+        opacity: 0.82;
+      }
+    }
+
+    .habit-cell.pop {
+      animation: cellPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes cellPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    /* Progress bar smooth animation */
+    .progress-fill {
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Month card hover/tap */
+    .month-card {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .month-card:active {
+      transform: scale(0.97);
+    }
+
+    /* Toast animation */
+    .toast-enter {
+      animation: toastSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 14px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    /* Safe area bottom padding for iPhone/iPad */
+    .safe-bottom {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .nav-safe-bottom {
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-100 selection:text-sky-900">
+
+  <!-- Splash Screen -->
+  <div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 bg-[#f3f5f7] text-slate-800">
+    <div class="max-w-sm w-full text-center space-y-5">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-800 text-white flex items-center justify-center shadow-lg">
+        <svg class="w-9 h-9 splash-ring-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" stroke-dasharray="42 14" stroke-linecap="round" />
+          <circle cx="12" cy="12" r="5" stroke-dasharray="22 10" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold tracking-tight">Circular Habit Tracker</h2>
+        <p class="text-xs text-slate-500 mt-1">Loading your habit rings...</p>
+      </div>
+      <div class="w-44 h-1.5 mx-auto bg-slate-200 rounded-full overflow-hidden">
+        <div class="h-full bg-sky-500 rounded-full splash-bar-fill"></div>
+      </div>
+      <blockquote class="pt-2 px-3">
+        <p id="splash-quote" class="text-sm italic text-slate-600 leading-relaxed"></p>
+        <footer id="splash-author" class="text-xs font-semibold text-slate-400 mt-1.5"></footer>
+      </blockquote>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#f3f5f7]/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-slate-800 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9" stroke-dasharray="46 10" />
+            <circle cx="12" cy="12" r="5" stroke-dasharray="25 8" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-800 truncate">Circular Habit Tracker</h1>
+          <p id="header-subtitle" class="text-xs text-slate-500 font-medium truncate">November 2026</p>
+        </div>
+      </div>
+
+      <!-- Theme Toggle & Root Folder Sync / Backup Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-theme-toggle" type="button" title="Toggle Dark Mode" aria-label="Toggle Dark Mode"
+          class="w-8 h-8 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 active:scale-95 transition">
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        </button>
+        <button id="btn-sync-status" type="button" title="Storage & Root Folder Backup"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 active:scale-95 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="hidden sm:inline">Saved</span>
+          <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-4xl mx-auto px-3 sm:px-6 pt-4 safe-bottom">
+
+    <!-- SECTION 1: HOME (Circular Tracker + Accomplishment Percentages) -->
+    <section id="view-home" class="view-panel active">
+      <!-- Time-Based Greeting Banner -->
+      <div id="greeting-banner" class="flex items-center justify-between mb-3 px-1">
+        <div>
+          <h2 id="greeting-text" class="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">Welcome back</h2>
+          <p id="greeting-sub" class="text-xs text-slate-500">Stay consistent one square at a time.</p>
+        </div>
+        <button id="btn-edit-name" type="button" title="Change your name"
+          class="text-xs font-medium text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-white border border-slate-200/80 transition">
+          Edit Name
+        </button>
+      </div>
+
+      <!-- Month Quick Switcher Bar -->
+      <div class="flex items-center justify-between mb-3 bg-white rounded-2xl px-3.5 py-2.5 border border-slate-200/80 shadow-sm">
+        <button id="btn-prev-month" type="button" aria-label="Previous month"
+          class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 active:scale-95 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <button id="btn-open-months-from-home" type="button"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-slate-100 transition">
+          <span id="home-month-label" class="text-sm sm:text-base font-bold text-slate-800">November 2026</span>
+          <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+        <button id="btn-next-month" type="button" aria-label="Next month"
+          class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 active:scale-95 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Circular Tracker Card -->
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-3 sm:p-6 mb-4">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span id="tap-hint" class="text-xs text-slate-500 font-medium">Tap any square to fill &amp; save</span>
+          <span id="active-cell-badge" class="text-xs font-semibold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full opacity-0 transition-opacity duration-200">
+            Ready
+          </span>
+        </div>
+
+        <div class="w-full flex justify-center overflow-hidden">
+          <svg id="tracker-svg" viewBox="0 0 820 740" class="w-full max-w-[680px] h-auto select-none touch-manipulation" role="img" aria-label="Circular Habit Tracker">
+            <!-- Rendered dynamically by JS -->
+          </svg>
+        </div>
+
+        <!-- Empty state if no habits -->
+        <div id="tracker-empty-state" class="hidden text-center py-8">
+          <p class="text-slate-600 font-medium mb-3">No tasks or habits added yet.</p>
+          <button id="btn-empty-add" type="button"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold hover:bg-slate-700 active:scale-95 transition">
+            + Add Your First Habit
+          </button>
+        </div>
+      </div>
+
+      <!-- Accomplished Percentages Below Tracker -->
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Tasks Accomplished</h2>
+            <p id="stats-subtitle" class="text-xs text-slate-500">Completion rate for November 2026</p>
+          </div>
+          <div class="text-right">
+            <div id="overall-pct-text" class="text-2xl sm:text-3xl font-extrabold text-slate-800 tabular-nums">0%</div>
+            <div id="overall-count-text" class="text-xs text-slate-500 font-medium">0 / 0 squares</div>
+          </div>
+        </div>
+
+        <!-- Overall Progress Bar -->
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-5">
+          <div id="overall-progress-bar" class="progress-fill h-full bg-slate-800 rounded-full" style="width: 0%"></div>
+        </div>
+
+        <!-- Per-Habit Breakdown -->
+        <div id="habit-stats-list" class="space-y-3">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: TASKS & HABITS -->
+    <section id="view-habits" class="view-panel">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 mb-4">
+        <h2 class="text-lg font-bold text-slate-800 mb-1">Add Task or Habit</h2>
+        <p class="text-xs text-slate-500 mb-4">Each habit becomes a ring in your circular tracker.</p>
+
+        <form id="add-habit-form" class="space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="habit-name-input" type="text" maxlength="32" required
+              placeholder="e.g., Morning Walk, Read 20 mins, Hydrate..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-800/15 focus:border-slate-400" />
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold hover:bg-slate-700 active:scale-95 transition shrink-0">
+              + Add Habit
+            </button>
+          </div>
+
+          <!-- Color Picker -->
+          <div class="flex items-center gap-2 flex-wrap pt-1">
+            <span class="text-xs font-medium text-slate-500 mr-1">Ring Color:</span>
+            <div id="color-picker" class="flex items-center gap-2 flex-wrap">
+              <!-- Color buttons rendered by JS -->
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Existing Habits List -->
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-800">Your Tasks &amp; Habits</h3>
+            <p class="text-xs text-slate-500">Order matches outer-to-inner rings</p>
+          </div>
+          <span id="habits-count-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0 habits</span>
+        </div>
+
+        <div id="habits-manage-list" class="space-y-2.5">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ALL MONTHS -->
+    <section id="view-months" class="view-panel">
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">All Months</h2>
+            <p class="text-xs text-slate-500">Select a month to view &amp; edit its circle</p>
+          </div>
+          <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+            <button id="btn-prev-year" type="button" aria-label="Previous year"
+              class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span id="months-year-label" class="px-2.5 text-sm font-bold text-slate-800 tabular-nums">2026</span>
+            <button id="btn-next-year" type="button" aria-label="Next year"
+              class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="months-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <!-- 12 Month Cards rendered dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: ROOT FOLDER DATA & BACKUP MODAL -->
+    <div id="backup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+      <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 animate-[fadeSlideIn_0.2s_ease]">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-800">Root Folder Storage &amp; Sync</h3>
+          <button id="btn-close-backup" type="button" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-600 leading-relaxed mb-4">
+          Every square you tap auto-saves on your iPhone/iPad so it stays there when you reopen the app. You can also save or load <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800 font-mono">habit-tracker-data.json</code> directly in your root folder.
+        </p>
+
+        <div class="space-y-2.5">
+          <button id="btn-link-file" type="button"
+            class="hidden w-full py-2.5 px-4 rounded-xl bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 active:scale-95 transition flex items-center justify-center gap-2">
+            <span>Link Root Folder File (Auto-Sync)</span>
+          </button>
+
+          <button id="btn-export-json" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-800 text-white text-sm font-semibold hover:bg-slate-700 active:scale-95 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Save Backup to Root Folder (.json)</span>
+          </button>
+
+          <label class="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Load from Root Folder (.json)</span>
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div id="backup-file-status" class="mt-3 text-[11px] text-slate-500 text-center"></div>
+      </div>
+    </div>
+
+    <!-- FIRST-LAUNCH NAME MODAL -->
+    <div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+      <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-200 animate-[fadeSlideIn_0.25s_ease]">
+        <div class="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-600 flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-extrabold text-slate-800 mb-1">Welcome! What's your name?</h3>
+        <p class="text-xs text-slate-500 mb-4">We'll save it locally so your tracker greets you every time you open it.</p>
+        <form id="name-form" class="space-y-3">
+          <input id="user-name-input" type="text" maxlength="28" required placeholder="Enter your name..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+          <button type="submit"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-800 text-white text-sm font-semibold hover:bg-slate-700 active:scale-95 transition">
+            Save &amp; Start Tracking
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Navigation Bar (iPhone / iPad style) -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 nav-safe-bottom">
+    <div class="max-w-md mx-auto grid grid-cols-3 h-14">
+      <button type="button" data-tab="home" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-800 font-semibold transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <circle cx="12" cy="12" r="9" stroke-dasharray="45 10" />
+          <circle cx="12" cy="12" r="4" />
+        </svg>
+        <span class="text-[11px]">Tracker</span>
+      </button>
+
+      <button type="button" data-tab="habits" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <line x1="8" y1="6" x2="21" y2="6" />
+          <line x1="8" y1="12" x2="21" y2="12" />
+          <line x1="8" y1="18" x2="21" y2="18" />
+          <circle cx="4" cy="6" r="1" fill="currentColor" />
+          <circle cx="4" cy="12" r="1" fill="currentColor" />
+          <circle cx="4" cy="18" r="1" fill="currentColor" />
+        </svg>
+        <span class="text-[11px]">Habits</span>
+      </button>
+
+      <button type="button" data-tab="months" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <rect x="3" y="4" width="18" height="18" rx="3" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        <span class="text-[11px]">Months</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Floating Toast -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-slate-800 text-white text-xs font-medium shadow-lg pointer-events-none">
+    Saved
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'circular_habit_tracker_v1';
+      const MONTHS = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const SHORT_MONTHS = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ];
+      const PALETTE = [
+        { name: 'Sky', hex: '#0ea5e9' },
+        { name: 'Emerald', hex: '#10b981' },
+        { name: 'Indigo', hex: '#6366f1' },
+        { name: 'Amber', hex: '#f59e0b' },
+        { name: 'Rose', hex: '#f43f5e' },
+        { name: 'Violet', hex: '#8b5cf6' },
+        { name: 'Teal', hex: '#14b8a6' },
+        { name: 'Slate', hex: '#334155' }
+      ];
+
+      const QUOTES = [
+        { text: "We are what we repeatedly do. Excellence, then, is not an act, but a habit.", author: "Will Durant" },
+        { text: "Small daily improvements over time lead to stunning results.", author: "Robin Sharma" },
+        { text: "Success is the sum of small efforts, repeated day in and day out.", author: "Robert Collier" },
+        { text: "Motivation is what gets you started. Habit is what keeps you going.", author: "Jim Ryun" },
+        { text: "You do not rise to the level of your goals. You fall to the level of your systems.", author: "James Clear" },
+        { text: "Consistency is what transforms average into excellence.", author: "Anonymous" },
+        { text: "Every action you take is a vote for the type of person you wish to become.", author: "James Clear" },
+        { text: "A journey of a thousand miles begins with a single step.", author: "Lao Tzu" }
+      ];
+
+      const now = new Date();
+      let state = {
+        activeTab: 'home',
+        selectedYear: now.getFullYear(),
+        selectedMonth: now.getMonth(), // 0-11
+        selectedColor: PALETTE[0].hex,
+        userName: '',
+        darkMode: false,
+        habits: [],
+        // completions: { "2026-11": { "habitId": [1, 3, 5] } }
+        completions: {}
+      };
+
+      let linkedFileHandle = null;
+      let toastTimer = null;
+
+      // ---------- Persistence (localStorage + optional File System Access) ----------
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.habits)) {
+              state.habits = parsed.habits;
+              state.completions = parsed.completions || {};
+              if (typeof parsed.selectedYear === 'number') state.selectedYear = parsed.selectedYear;
+              if (typeof parsed.selectedMonth === 'number') state.selectedMonth = parsed.selectedMonth;
+              if (typeof parsed.userName === 'string') state.userName = parsed.userName;
+              if (typeof parsed.darkMode === 'boolean') state.darkMode = parsed.darkMode;
+              return;
+            }
+          }
+        } catch (e) {
+          // Ignore storage read errors in restricted environments
+        }
+
+        // First-run starter habits so the circle is immediately usable
+        state.habits = [
+          { id: 'h_1', name: 'Morning Exercise', color: '#0ea5e9' },
+          { id: 'h_2', name: 'Read 20 Pages', color: '#10b981' },
+          { id: 'h_3', name: 'Drink 2L Water', color: '#6366f1' },
+          { id: 'h_4', name: 'No Sugar', color: '#f59e0b' },
+          { id: 'h_5', name: 'Sleep by 11 PM', color: '#f43f5e' }
+        ];
+        state.completions = {};
+        saveState(false);
+      }
+
+      function saveState(showFeedback = false) {
+        const payload = {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          selectedYear: state.selectedYear,
+          selectedMonth: state.selectedMonth,
+          userName: state.userName,
+          darkMode: state.darkMode,
+          habits: state.habits,
+          completions: state.completions
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (e) {
+          // Ignore quota or sandboxed storage errors
+        }
+        if (linkedFileHandle) {
+          writeToLinkedFile(payload);
+        }
+        if (showFeedback) {
+          showToast('Saved locally');
+        }
+      }
+
+      async function writeToLinkedFile(payload) {
+        if (!linkedFileHandle) return;
+        try {
+          const writable = await linkedFileHandle.createWritable();
+          await writable.write(JSON.stringify(payload, null, 2));
+          await writable.close();
+          updateBackupStatus('Synced to ' + linkedFileHandle.name);
+        } catch (e) {
+          updateBackupStatus('Auto-saved in browser storage');
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.remove('toast-enter');
+        void el.offsetWidth;
+        el.classList.add('toast-enter');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 1800);
+      }
+
+      // ---------- Date & Stats Helpers ----------
+      function getDaysInMonth(year, monthIndex) {
+        return new Date(year, monthIndex + 1, 0).getDate();
+      }
+
+      function getMonthKey(year, monthIndex) {
+        return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+      }
+
+      function isCellChecked(year, monthIndex, habitId, day) {
+        const key = getMonthKey(year, monthIndex);
+        const list = state.completions[key]?.[habitId];
+        return Array.isArray(list) && list.includes(day);
+      }
+
+      function toggleCell(habitId, day, cellEl) {
+        const key = getMonthKey(state.selectedYear, state.selectedMonth);
+        if (!state.completions[key]) state.completions[key] = {};
+        if (!Array.isArray(state.completions[key][habitId])) {
+          state.completions[key][habitId] = [];
+        }
+
+        const arr = state.completions[key][habitId];
+        const idx = arr.indexOf(day);
+        const habit = state.habits.find(h => h.id === habitId);
+        let checked = false;
+
+        if (idx === -1) {
+          arr.push(day);
+          checked = true;
+        } else {
+          arr.splice(idx, 1);
+          checked = false;
+        }
+
+        saveState(false);
+
+        if (cellEl) {
+          const emptyFill = state.darkMode ? '#1e293b' : '#ffffff';
+          cellEl.setAttribute('fill', checked && habit ? habit.color : emptyFill);
+          cellEl.classList.remove('pop');
+          void cellEl.offsetWidth;
+          cellEl.classList.add('pop');
+        }
+
+        const badge = document.getElementById('active-cell-badge');
+        if (habit && badge) {
+          badge.textContent = `${habit.name} · Day ${day} ${checked ? 'Done' : 'Cleared'}`;
+          badge.style.opacity = '1';
+        }
+
+        renderStats();
+      }
+
+      function getMonthStats(year, monthIndex) {
+        const days = getDaysInMonth(year, monthIndex);
+        const totalHabits = state.habits.length;
+        const totalPossible = totalHabits * days;
+        if (totalPossible === 0) {
+          return { completed: 0, total: 0, pct: 0, days };
+        }
+        const key = getMonthKey(year, monthIndex);
+        const monthMap = state.completions[key] || {};
+        let completed = 0;
+        for (const h of state.habits) {
+          const arr = monthMap[h.id];
+          if (Array.isArray(arr)) {
+            completed += arr.filter(d => d >= 1 && d <= days).length;
+          }
+        }
+        const pct = Math.round((completed / totalPossible) * 100);
+        return { completed, total: totalPossible, pct, days };
+      }
+
+      // ---------- SVG Geometry Helpers ----------
+      function polarToCartesian(cx, cy, r, angleDeg) {
+        const rad = (angleDeg * Math.PI) / 180;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      function describeArcSector(cx, cy, rInner, rOuter, startDeg, endDeg) {
+        const p1 = polarToCartesian(cx, cy, rOuter, startDeg);
+        const p2 = polarToCartesian(cx, cy, rOuter, endDeg);
+        const p3 = polarToCartesian(cx, cy, rInner, endDeg);
+        const p4 = polarToCartesian(cx, cy, rInner, startDeg);
+        const largeArc = endDeg - startDeg <= 180 ? '0' : '1';
+        return [
+          `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+          `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+          `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+          `A ${rInner} ${rInner} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+          'Z'
+        ].join(' ');
+      }
+
+      // ---------- Render Circular Tracker ----------
+      function renderTracker() {
+        const svg = document.getElementById('tracker-svg');
+        const emptyState = document.getElementById('tracker-empty-state');
+        const monthName = MONTHS[state.selectedMonth];
+        document.getElementById('header-subtitle').textContent = `${monthName} ${state.selectedYear}`;
+        document.getElementById('home-month-label').textContent = `${monthName} ${state.selectedYear}`;
+        document.getElementById('stats-subtitle').textContent = `Completion rate for ${monthName} ${state.selectedYear}`;
+
+        if (state.habits.length === 0) {
+          svg.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        svg.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+
+        const days = getDaysInMonth(state.selectedYear, state.selectedMonth);
+        const cx = 465;
+        const cy = 385;
+        const startAngle = -90;
+        const totalSweep = 305;
+        const step = totalSweep / days;
+
+        const H = state.habits.length;
+        const rMax = 290;
+        const maxSpan = 185;
+        const ringW = Math.min(34, maxSpan / H);
+        const rMin = rMax - H * ringW;
+        const labelLeftX = 36;
+
+        const isCurrentMonth =
+          now.getFullYear() === state.selectedYear &&
+          now.getMonth() === state.selectedMonth;
+        const todayDay = now.getDate();
+
+        let html = '';
+
+        const inkColor = state.darkMode ? '#f1f5f9' : '#1e293b';
+        const mutedColor = state.darkMode ? '#94a3b8' : '#64748b';
+        const strokeColor = state.darkMode ? '#475569' : '#475569';
+        const emptyCellColor = state.darkMode ? '#1e293b' : '#ffffff';
+        const todayBgColor = state.darkMode ? '#38bdf8' : '#1e293b';
+        const todayTextColor = state.darkMode ? '#0f172a' : '#ffffff';
+
+        // Subtle center month & year badge inside the circle
+        html += `
+          <text x="${cx}" y="${cy - 8}" text-anchor="middle" fill="${inkColor}" font-size="24" font-weight="800" letter-spacing="-0.5">
+            ${SHORT_MONTHS[state.selectedMonth].toUpperCase()}
+          </text>
+          <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="${mutedColor}" font-size="14" font-weight="600">
+            ${state.selectedYear} · ${days} Days
+          </text>
+        `;
+
+        // Draw cells for each habit ring (outermost = index 0)
+        state.habits.forEach((habit, hIdx) => {
+          const rOuter = rMax - hIdx * ringW;
+          const rInner = rOuter - ringW;
+          const yTop = cy - rOuter;
+          const yMid = cy - (rOuter + rInner) / 2;
+
+          // Horizontal leader line at top edge of this ring
+          html += `<line x1="${labelLeftX}" y1="${yTop.toFixed(2)}" x2="${cx}" y2="${yTop.toFixed(2)}" stroke="${strokeColor}" stroke-width="1.2" />`;
+
+          // Color dot + Habit label on the left
+          const safeName = escapeHtml(habit.name);
+          html += `
+            <circle cx="${labelLeftX + 10}" cy="${yMid.toFixed(2)}" r="5" fill="${habit.color}" />
+            <text x="${labelLeftX + 22}" y="${(yMid + 4.5).toFixed(2)}" fill="${inkColor}" font-size="${ringW < 24 ? 11.5 : 13.5}" font-weight="600">
+              ${safeName}
+            </text>
+          `;
+
+          for (let d = 1; d <= days; d++) {
+            const a1 = startAngle + (d - 1) * step;
+            const a2 = startAngle + d * step;
+            const pathD = describeArcSector(cx, cy, rInner, rOuter, a1, a2);
+            const checked = isCellChecked(state.selectedYear, state.selectedMonth, habit.id, d);
+            const fill = checked ? habit.color : emptyCellColor;
+
+            html += `<path class="habit-cell" data-habit="${habit.id}" data-day="${d}" d="${pathD}" fill="${fill}" stroke="${strokeColor}" stroke-width="1.15" />`;
+          }
+        });
+
+        // Bottom-most horizontal leader line (inner edge of last ring)
+        const yBottom = cy - rMin;
+        html += `<line x1="${labelLeftX}" y1="${yBottom.toFixed(2)}" x2="${cx}" y2="${yBottom.toFixed(2)}" stroke="${strokeColor}" stroke-width="1.2" />`;
+
+        // Day numbers 1..D around the outer perimeter
+        for (let d = 1; d <= days; d++) {
+          const midAngle = startAngle + (d - 0.5) * step;
+          const labelPos = polarToCartesian(cx, cy, rMax + 22, midAngle);
+          const isToday = isCurrentMonth && d === todayDay;
+
+          if (isToday) {
+            html += `<circle cx="${labelPos.x.toFixed(2)}" cy="${labelPos.y.toFixed(2)}" r="12" fill="${todayBgColor}" />`;
+          }
+
+          let rot = midAngle + 90;
+          if (rot > 90 && rot < 270) rot += 180;
+
+          html += `
+            <text x="${labelPos.x.toFixed(2)}" y="${labelPos.y.toFixed(2)}"
+              text-anchor="middle" dominant-baseline="central"
+              transform="rotate(${rot.toFixed(1)} ${labelPos.x.toFixed(2)} ${labelPos.y.toFixed(2)})"
+              fill="${isToday ? todayTextColor : inkColor}" font-size="13.5" font-weight="${isToday ? '800' : '700'}">
+              ${d}
+            </text>
+          `;
+        }
+
+        svg.innerHTML = html;
+
+        // Attach click/tap listeners to cells
+        svg.querySelectorAll('.habit-cell').forEach(cell => {
+          cell.addEventListener('click', () => {
+            const habitId = cell.getAttribute('data-habit');
+            const day = Number(cell.getAttribute('data-day'));
+            toggleCell(habitId, day, cell);
+          });
+        });
+      }
+
+      // ---------- Render Percentages Below Tracker ----------
+      function renderStats() {
+        const stats = getMonthStats(state.selectedYear, state.selectedMonth);
+        document.getElementById('overall-pct-text').textContent = `${stats.pct}%`;
+        document.getElementById('overall-count-text').textContent = `${stats.completed} / ${stats.total} squares`;
+        document.getElementById('overall-progress-bar').style.width = `${stats.pct}%`;
+
+        const listEl = document.getElementById('habit-stats-list');
+        if (state.habits.length === 0) {
+          listEl.innerHTML = '<p class="text-xs text-slate-400">Add habits to track completion percentages.</p>';
+          return;
+        }
+
+        const key = getMonthKey(state.selectedYear, state.selectedMonth);
+        const monthMap = state.completions[key] || {};
+
+        listEl.innerHTML = state.habits.map(habit => {
+          const arr = Array.isArray(monthMap[habit.id])
+            ? monthMap[habit.id].filter(d => d >= 1 && d <= stats.days)
+            : [];
+          const count = arr.length;
+          const pct = stats.days > 0 ? Math.round((count / stats.days) * 100) : 0;
+
+          return `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs sm:text-sm">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${habit.color}"></span>
+                  <span class="font-semibold text-slate-700 truncate">${escapeHtml(habit.name)}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs text-slate-400 tabular-nums">${count}/${stats.days}d</span>
+                  <span class="font-bold text-slate-800 tabular-nums w-10 text-right">${pct}%</span>
+                </div>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="progress-fill h-full rounded-full" style="width: ${pct}%; background-color: ${habit.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ---------- Render Habits Management Section ----------
+      function renderColorPicker() {
+        const container = document.getElementById('color-picker');
+        container.innerHTML = PALETTE.map(c => {
+          const selected = state.selectedColor === c.hex;
+          return `
+            <button type="button" data-color="${c.hex}" aria-label="${c.name}"
+              class="w-7 h-7 rounded-full transition transform ${selected ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : 'hover:scale-105'}"
+              style="background-color: ${c.hex}">
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedColor = btn.getAttribute('data-color');
+            renderColorPicker();
+          });
+        });
+      }
+
+      function renderHabitsManager() {
+        const listEl = document.getElementById('habits-manage-list');
+        const pill = document.getElementById('habits-count-pill');
+        pill.textContent = `${state.habits.length} ${state.habits.length === 1 ? 'habit' : 'habits'}`;
+
+        if (state.habits.length === 0) {
+          listEl.innerHTML = '<p class="text-sm text-slate-500 py-4 text-center">No tasks or habits yet. Add one above!</p>';
+          return;
+        }
+
+        listEl.innerHTML = state.habits.map((habit, idx) => `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${habit.color}"></span>
+              <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(habit.name)}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}
+                class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-white disabled:opacity-30 transition" title="Move up">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="18 15 12 9 6 15" />
+                </svg>
+              </button>
+              <button type="button" data-action="down" data-idx="${idx}" ${idx === state.habits.length - 1 ? 'disabled' : ''}
+                class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-white disabled:opacity-30 transition" title="Move down">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              <button type="button" data-action="delete" data-id="${habit.id}"
+                class="w-8 h-8 rounded-lg flex items-center justify-center text-rose-500 hover:bg-rose-50 transition" title="Delete habit">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                  <path d="M10 11v6" /><path d="M14 11v6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const action = btn.getAttribute('data-action');
+            if (action === 'delete') {
+              const id = btn.getAttribute('data-id');
+              state.habits = state.habits.filter(h => h.id !== id);
+              saveState(true);
+              renderAll();
+            } else if (action === 'up') {
+              const idx = Number(btn.getAttribute('data-idx'));
+              if (idx > 0) {
+                [state.habits[idx - 1], state.habits[idx]] = [state.habits[idx], state.habits[idx - 1]];
+                saveState(true);
+                renderAll();
+              }
+            } else if (action === 'down') {
+              const idx = Number(btn.getAttribute('data-idx'));
+              if (idx < state.habits.length - 1) {
+                [state.habits[idx + 1], state.habits[idx]] = [state.habits[idx], state.habits[idx + 1]];
+                saveState(true);
+                renderAll();
+              }
+            }
+          });
+        });
+      }
+
+      // ---------- Render All Months Section ----------
+      function renderMonthsGrid() {
+        document.getElementById('months-year-label').textContent = state.selectedYear;
+        const grid = document.getElementById('months-grid');
+
+        grid.innerHTML = MONTHS.map((name, mIdx) => {
+          const stats = getMonthStats(state.selectedYear, mIdx);
+          const isSelected = mIdx === state.selectedMonth;
+          const radius = 22;
+          const circ = 2 * Math.PI * radius;
+          const offset = circ - (stats.pct / 100) * circ;
+
+          return `
+            <button type="button" data-month="${mIdx}"
+              class="month-card text-left p-3.5 rounded-2xl border transition flex flex-col items-center justify-center gap-2 ${
+                isSelected
+                  ? 'bg-slate-800 text-white border-slate-800 shadow-md'
+                  : 'bg-slate-50/80 text-slate-800 border-slate-200/80 hover:bg-white hover:shadow-sm'
+              }">
+              <div class="relative w-14 h-14 flex items-center justify-center">
+                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
+                  <circle cx="28" cy="28" r="${radius}" fill="none" stroke="${isSelected ? 'rgba(255,255,255,0.18)' : '#e2e8f0'}" stroke-width="5" />
+                  <circle cx="28" cy="28" r="${radius}" fill="none"
+                    stroke="${isSelected ? '#38bdf8' : '#0ea5e9'}"
+                    stroke-width="5" stroke-linecap="round"
+                    stroke-dasharray="${circ.toFixed(1)}"
+                    stroke-dashoffset="${offset.toFixed(1)}"
+                    style="transition: stroke-dashoffset 0.5s ease;" />
+                </svg>
+                <span class="absolute text-xs font-bold tabular-nums">${stats.pct}%</span>
+              </div>
+              <div class="text-center">
+                <div class="text-sm font-bold">${name}</div>
+                <div class="text-[11px] ${isSelected ? 'text-slate-300' : 'text-slate-500'}">${stats.completed}/${stats.total}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('button[data-month]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedMonth = Number(btn.getAttribute('data-month'));
+            saveState(false);
+            switchTab('home');
+          });
+        });
+      }
+
+      // ---------- Navigation & Modals ----------
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById(`view-${tabName}`).classList.add('active');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.getAttribute('data-tab') === tabName;
+          btn.classList.toggle('text-slate-800', active);
+          btn.classList.toggle('font-semibold', active);
+          btn.classList.toggle('text-slate-400', !active);
+          btn.classList.toggle('font-medium', !active);
+        });
+
+        renderAll();
+      }
+
+      function renderAll() {
+        renderTracker();
+        renderStats();
+        renderColorPicker();
+        renderHabitsManager();
+        renderMonthsGrid();
+      }
+
+      function updateBackupStatus(msg) {
+        const el = document.getElementById('backup-file-status');
+        if (el) el.textContent = msg;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ---------- Theme, Greeting & Splash ----------
+      function applyTheme() {
+        document.body.classList.toggle('dark', state.darkMode);
+        const splash = document.getElementById('splash-screen');
+        if (splash) {
+          splash.classList.toggle('bg-[#0f172a]', state.darkMode);
+          splash.classList.toggle('text-slate-100', state.darkMode);
+          splash.classList.toggle('bg-[#f3f5f7]', !state.darkMode);
+          splash.classList.toggle('text-slate-800', !state.darkMode);
+        }
+        const moon = document.getElementById('icon-moon');
+        const sun = document.getElementById('icon-sun');
+        if (moon && sun) {
+          moon.classList.toggle('hidden', state.darkMode);
+          sun.classList.toggle('hidden', !state.darkMode);
+        }
+      }
+
+      function getTimeGreeting() {
+        const hour = new Date().getHours();
+        if (hour < 12) return 'Good Morning';
+        if (hour < 17) return 'Good Afternoon';
+        if (hour < 21) return 'Good Evening';
+        return 'Good Night';
+      }
+
+      function renderGreeting() {
+        const greetingEl = document.getElementById('greeting-text');
+        if (!greetingEl) return;
+        const base = getTimeGreeting();
+        greetingEl.textContent = state.userName ? `${base}, ${state.userName}!` : `${base}!`;
+      }
+
+      function openNameModal(prefill = false) {
+        const modal = document.getElementById('name-modal');
+        const input = document.getElementById('user-name-input');
+        if (prefill && state.userName) {
+          input.value = state.userName;
+        }
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => input.focus(), 120);
+      }
+
+      function setupSplashScreen() {
+        const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+        document.getElementById('splash-quote').textContent = `"${q.text}"`;
+        document.getElementById('splash-author').textContent = `— ${q.author}`;
+
+        const splash = document.getElementById('splash-screen');
+        const dismiss = () => {
+          splash.classList.add('splash-hidden');
+          if (!state.userName) {
+            setTimeout(() => openNameModal(false), 320);
+          }
+        };
+
+        splash.addEventListener('click', dismiss);
+        setTimeout(dismiss, 1850);
+      }
+
+      // ---------- Event Wiring ----------
+      function init() {
+        loadState();
+        applyTheme();
+        renderGreeting();
+        setupSplashScreen();
+
+        // Dark Mode toggle
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+          state.darkMode = !state.darkMode;
+          applyTheme();
+          saveState(false);
+          renderTracker();
+        });
+
+        // Name modal form & edit button
+        document.getElementById('btn-edit-name').addEventListener('click', () => openNameModal(true));
+        document.getElementById('name-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const input = document.getElementById('user-name-input');
+          const name = input.value.trim();
+          if (!name) return;
+          state.userName = name;
+          saveState(true);
+          renderGreeting();
+          const modal = document.getElementById('name-modal');
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+
+        // Bottom nav
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+        });
+
+        // Month prev/next on Home
+        document.getElementById('btn-prev-month').addEventListener('click', () => {
+          if (state.selectedMonth === 0) {
+            state.selectedMonth = 11;
+            state.selectedYear -= 1;
+          } else {
+            state.selectedMonth -= 1;
+          }
+          saveState(false);
+          renderAll();
+        });
+
+        document.getElementById('btn-next-month').addEventListener('click', () => {
+          if (state.selectedMonth === 11) {
+            state.selectedMonth = 0;
+            state.selectedYear += 1;
+          } else {
+            state.selectedMonth += 1;
+          }
+          saveState(false);
+          renderAll();
+        });
+
+        document.getElementById('btn-open-months-from-home').addEventListener('click', () => {
+          switchTab('months');
+        });
+
+        document.getElementById('btn-empty-add').addEventListener('click', () => {
+          switchTab('habits');
+        });
+
+        // Year prev/next on Months view
+        document.getElementById('btn-prev-year').addEventListener('click', () => {
+          state.selectedYear -= 1;
+          saveState(false);
+          renderMonthsGrid();
+        });
+
+        document.getElementById('btn-next-year').addEventListener('click', () => {
+          state.selectedYear += 1;
+          saveState(false);
+          renderMonthsGrid();
+        });
+
+        // Add habit form
+        document.getElementById('add-habit-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const input = document.getElementById('habit-name-input');
+          const name = input.value.trim();
+          if (!name) return;
+
+          state.habits.push({
+            id: 'h_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+            name,
+            color: state.selectedColor
+          });
+          input.value = '';
+          saveState(true);
+          renderAll();
+          showToast('Habit added');
+        });
+
+        // Backup modal
+        const modal = document.getElementById('backup-modal');
+        document.getElementById('btn-sync-status').addEventListener('click', () => {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+        document.getElementById('btn-close-backup').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+        modal.addEventListener('click', e => {
+          if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        });
+
+        // File System Access API (when supported)
+        if ('showSaveFilePicker' in window) {
+          const linkBtn = document.getElementById('btn-link-file');
+          linkBtn.classList.remove('hidden');
+          linkBtn.addEventListener('click', async () => {
+            try {
+              linkedFileHandle = await window.showSaveFilePicker({
+                suggestedName: 'habit-tracker-data.json',
+                types: [{ description: 'JSON Data', accept: { 'application/json': ['.json'] } }]
+              });
+              saveState(false);
+              showToast('Root file linked');
+            } catch (err) {
+              // User cancelled
+            }
+          });
+        }
+
+        // Export JSON
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const payload = {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            selectedYear: state.selectedYear,
+            selectedMonth: state.selectedMonth,
+            habits: state.habits,
+            completions: state.completions
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'habit-tracker-data.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          updateBackupStatus('Exported habit-tracker-data.json');
+          showToast('Backup downloaded');
+        });
+
+        // Import JSON
+        document.getElementById('input-import-json').addEventListener('change', e => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (parsed && Array.isArray(parsed.habits)) {
+                state.habits = parsed.habits;
+                state.completions = parsed.completions || {};
+                if (typeof parsed.selectedYear === 'number') state.selectedYear = parsed.selectedYear;
+                if (typeof parsed.selectedMonth === 'number') state.selectedMonth = parsed.selectedMonth;
+                if (typeof parsed.userName === 'string') state.userName = parsed.userName;
+                if (typeof parsed.darkMode === 'boolean') state.darkMode = parsed.darkMode;
+                applyTheme();
+                renderGreeting();
+                saveState(false);
+                renderAll();
+                updateBackupStatus('Loaded ' + file.name);
+                showToast('Data restored');
+              } else {
+                updateBackupStatus('Invalid JSON format');
+              }
+            } catch (err) {
+              updateBackupStatus('Could not read JSON file');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        renderAll();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
